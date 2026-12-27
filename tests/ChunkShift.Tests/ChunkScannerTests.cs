@@ -497,8 +497,9 @@ public class ChunkScannerTests
         // The kernel keeps one bounded buffer, so the first chunk's memory is
         // overwritten once the scan has moved about one buffer further; a copy
         // per chunk or an unbounded buffer would never overwrite it.
+        long bufferBound = Math.Max(fastCdc.Maximum, 4L * ChunkingKernel.IoBufferSize);
         Assert.True(calls > 1);
-        Assert.InRange(reusedBy, firstEnd + 1, firstEnd + (2L * fastCdc.Maximum));
+        Assert.InRange(reusedBy, firstEnd + 1, firstEnd + (2L * bufferBound));
     }
 
     [Fact]

@@ -28,7 +28,7 @@ internal sealed class ChunkingKernelCounters
 
 internal static class ChunkingKernel
 {
-    internal const int IoBufferSize = 64 * 1024;
+    internal const int IoBufferSize = 256 * 1024;
 
     internal static ValueTask ScanAsync(
         Stream source,
@@ -66,12 +66,10 @@ internal static class ChunkingKernel
         // not yet scanned. Reads land directly after the pending data, so a
         // chunk is hashed and handed to the sink where it was read; only the
         // pending prefix is moved to the front when fewer than one read's worth
-        // of space is left (A1-F05). A pending chunk is always shorter than the
-        // profile maximum, so a buffer of at least that size always has room.
-        // Small profiles get two read buffers' worth, so several chunks share a
-        // buffer and reads stay at the full read size instead of shrinking to
-        // the space left after each cut.
-        int bufferCapacity = Math.Max(chunkCapacity, 2 * IoBufferSize);
+        // of space is left (A1-F05). A 256 KiB read into a 1 MiB pooled buffer
+        // (4x IoBufferSize, still strictly bounded) reduces read calls by 4x and
+        // cuts pending-prefix compaction copies substantially on the 64 KiB profile.
+        int bufferCapacity = Math.Max(chunkCapacity, 4 * IoBufferSize);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(bufferCapacity);
         const int readSize = IoBufferSize;
 
