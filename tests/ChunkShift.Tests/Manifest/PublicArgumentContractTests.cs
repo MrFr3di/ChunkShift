@@ -106,6 +106,32 @@ public sealed class PublicArgumentContractTests
     }
 
     [Fact]
+    public void VerifyContentIntegrityAsync_RejectsInvalidArgumentsSynchronously()
+    {
+        using var content = new MemoryStream([1, 2, 3], writable: false);
+        using var manifest = new MemoryStream([4, 5, 6], writable: false);
+
+        AssertParameter<ArgumentNullException>(
+            "content",
+            () => ChunkManifest.VerifyContentIntegrityAsync(null!, manifest));
+        AssertParameter<ArgumentNullException>(
+            "manifest",
+            () => ChunkManifest.VerifyContentIntegrityAsync(content, null!));
+        AssertParameter<ArgumentException>(
+            "content",
+            () => ChunkManifest.VerifyContentIntegrityAsync(Unusable(), manifest));
+        AssertParameter<ArgumentException>(
+            "manifest",
+            () => ChunkManifest.VerifyContentIntegrityAsync(content, Unusable()));
+        AssertParameter<ArgumentException>(
+            "manifest",
+            () => ChunkManifest.VerifyContentIntegrityAsync(content, content));
+
+        Assert.Equal(0, content.Position);
+        Assert.Equal(0, manifest.Position);
+    }
+
+    [Fact]
     public void ManifestReaderOpenAsync_RejectsInvalidArgumentsSynchronously()
     {
         AssertParameter<ArgumentNullException>(

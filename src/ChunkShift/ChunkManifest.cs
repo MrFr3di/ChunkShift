@@ -177,6 +177,68 @@ public static class ChunkManifest
         return VerifyCoreAsync(content, manifest, cancellationToken);
     }
 
+    /// <summary>
+    /// Verifies a CSM manifest and hashes the supplied content sliced by the
+    /// manifest's recorded chunk lengths without re-running the chunking profile.
+    /// </summary>
+    /// <param name="content">Readable source content owned by the caller.</param>
+    /// <param name="manifest">Readable CSM stream owned by the caller.</param>
+    /// <param name="cancellationToken">Cooperative cancellation token.</param>
+    /// <returns>The manifest description, any integrity mismatches, and whether boundaries were verified.</returns>
+    /// <remarks>
+    /// <para>
+    /// Both streams remain owned by the caller. Integrity, profile, and content
+    /// mismatches are returned as flags on <see cref="ManifestVerificationResult"/>
+    /// rather than thrown as exceptions.
+    /// </para>
+    /// <para>
+    /// Unlike <see cref="VerifyAsync"/>, this method trusts the manifest's recorded
+    /// chunk boundaries when the manifest itself is valid and sets
+    /// <see cref="ManifestVerificationResult.ContentBoundariesVerified"/> to
+    /// <see langword="false"/>. It proves that <paramref name="content"/> matches
+    /// the manifest's chunk sequence, not that the chunk lengths follow the
+    /// declared chunking profile. When the manifest fails integrity verification
+    /// and <paramref name="content"/> can be rewound (or has not yet been read),
+    /// verification falls back to <see cref="VerifyAsync"/> semantics with
+    /// <see cref="ManifestVerificationResult.ContentBoundariesVerified"/> set to
+    /// <see langword="true"/>.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="content"/> or <paramref name="manifest"/> is <see langword="null"/>.
+    /// Thrown by this call, not by the returned task.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="content"/> or <paramref name="manifest"/> is not readable, or both
+    /// are the same <see cref="Stream"/> instance. Thrown by this call, not by the returned
+    /// task.
+    /// </exception>
+    /// <exception cref="InvalidDataException">
+    /// <paramref name="manifest"/> is not a well-formed CSM representation.
+    /// </exception>
+    /// <exception cref="NotSupportedException">
+    /// The manifest declares a hash suite or chunking profile this build does not support,
+    /// or a chunk length above <see cref="int.MaxValue"/> or a content length above
+    /// <see cref="long.MaxValue"/>, which this API cannot represent.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// Cancellation is observed before verification completes.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// A stream returned a byte count outside the <see cref="Stream"/> contract.
+    /// </exception>
+    public static Task<ManifestVerificationResult> VerifyContentIntegrityAsync(
+        Stream content,
+        Stream manifest,
+        CancellationToken cancellationToken = default)
+    {
+        StreamArguments.ThrowIfNotReadable(content, nameof(content));
+        StreamArguments.ThrowIfNotReadable(manifest, nameof(manifest));
+        StreamArguments.ThrowIfSameInstance(content, manifest, nameof(manifest));
+
+        return CsmIntegrityVerifier.VerifyAsync(content, manifest, cancellationToken);
+    }
+
     private static async Task<ManifestInfo> CreateCoreAsync(
         Stream content,
         Stream destination,
@@ -235,8 +297,11 @@ public static class ChunkManifest
             failures |= ManifestVerificationFailure.Content;
         }
 
+        bool contentBoundariesVerified = result.ProfileMatchesImplementation;
+
         return new ManifestVerificationResult(
             ManifestResultMapper.FromReadResult(result.Manifest),
-            failures);
+            failures,
+            contentBoundariesVerified);
     }
 }

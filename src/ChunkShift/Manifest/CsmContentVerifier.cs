@@ -56,6 +56,19 @@ internal static class CsmContentVerifier
                 ComputedContentManifestId: default);
         }
 
+        return await VerifyContentWithCdcAsync(
+            content,
+            manifestResult,
+            registration,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<CsmContentVerificationResult> VerifyContentWithCdcAsync(
+        Stream content,
+        CsmReadResult manifestResult,
+        ChunkScanConfiguration.ProfileRegistration registration,
+        CancellationToken cancellationToken)
+    {
         using var contentIdentity = new ManifestIdAccumulator(
             manifestResult.HashSuite,
             manifestResult.ProfileId,

@@ -158,6 +158,12 @@ internal sealed class CsmStreamReaderCore : IDisposable
 
     internal bool IsCompleted => _completed;
 
+    internal HashSuiteId HashSuite => _hashSuite;
+
+    internal ChunkingProfileId ProfileId => _profileId;
+
+    internal ProfileFingerprint ProfileFingerprint => _profileFingerprint;
+
     internal CsmReadResult Result
     {
         get

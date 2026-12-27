@@ -1,1 +1,3 @@
 #nullable enable
+ChunkShift.ManifestVerificationResult.ContentBoundariesVerified.get -> bool
+static ChunkShift.ChunkManifest.VerifyContentIntegrityAsync(System.IO.Stream! content, System.IO.Stream! manifest, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<ChunkShift.ManifestVerificationResult!>!

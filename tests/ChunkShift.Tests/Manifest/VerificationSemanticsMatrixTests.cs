@@ -53,6 +53,8 @@ public sealed class VerificationSemanticsMatrixTests
             () => ReadToEndAsync(manifest));
         await Assert.ThrowsAsync<NotSupportedException>(
             () => ChunkManifest.VerifyAsync(Read(Content), Read(manifest)));
+        await Assert.ThrowsAsync<NotSupportedException>(
+            () => ChunkManifest.VerifyContentIntegrityAsync(Read(Content), Read(manifest)));
     }
 
     [Fact]
@@ -74,6 +76,8 @@ public sealed class VerificationSemanticsMatrixTests
 
         await Assert.ThrowsAsync<NotSupportedException>(
             () => ChunkManifest.VerifyAsync(Read(Content), Read(manifest)));
+        await Assert.ThrowsAsync<NotSupportedException>(
+            () => ChunkManifest.VerifyContentIntegrityAsync(Read(Content), Read(manifest)));
     }
 
     [Fact]
@@ -99,6 +103,14 @@ public sealed class VerificationSemanticsMatrixTests
         Assert.Equal(ManifestVerificationFailure.ProfileSemantics, manifestOnly.Failures);
         Assert.Equal(ManifestVerificationFailure.ProfileSemantics, reader.Failures);
         Assert.Equal(ManifestVerificationFailure.ProfileSemantics, content.Failures);
+        Assert.False(manifestOnly.ContentBoundariesVerified);
+        Assert.False(reader.ContentBoundariesVerified);
+        Assert.False(content.ContentBoundariesVerified);
+
+        ManifestVerificationResult integrity =
+            await ChunkManifest.VerifyContentIntegrityAsync(Read(Content), Read(manifest));
+        Assert.Equal(ManifestVerificationFailure.ProfileSemantics, integrity.Failures);
+        Assert.False(integrity.ContentBoundariesVerified);
     }
 
     [Fact]
@@ -171,6 +183,9 @@ public sealed class VerificationSemanticsMatrixTests
         Assert.Equal(
             expected,
             (await ChunkManifest.VerifyAsync(Read(Content), Read(manifest))).Failures);
+        Assert.Equal(
+            expected,
+            (await ChunkManifest.VerifyContentIntegrityAsync(Read(Content), Read(manifest))).Failures);
     }
 
     private static async Task<byte[]> CreateKnownManifestAsync()

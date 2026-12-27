@@ -107,6 +107,7 @@ foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha
 
         Check(
             structural.IsValid &&
+            !structural.ContentBoundariesVerified &&
             structural.Manifest.ManifestId == created.ManifestId &&
             structural.Manifest.FileDigest == created.FileDigest,
             "VerifyManifestAsync rejected or misreported a fresh manifest");
@@ -117,7 +118,22 @@ foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha
                 new MemoryStream(bytes, writable: false),
                 manifest);
 
-        Check(withContent.IsValid, "VerifyAsync rejected the original content");
+        Check(
+            withContent.IsValid && withContent.ContentBoundariesVerified,
+            "VerifyAsync rejected the original content");
+
+        manifest.Position = 0;
+        ManifestVerificationResult integrityOnly =
+            await ChunkManifest.VerifyContentIntegrityAsync(
+                new MemoryStream(bytes, writable: false),
+                manifest);
+
+        Check(
+            integrityOnly.IsValid &&
+            !integrityOnly.ContentBoundariesVerified &&
+            integrityOnly.Manifest.ManifestId == created.ManifestId &&
+            integrityOnly.Manifest.FileDigest == created.FileDigest,
+            "VerifyContentIntegrityAsync rejected the original content");
 
         manifest.Position = 0;
         await CheckReaderMatchesScanAsync(manifest, scan);
@@ -130,8 +146,21 @@ foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha
 
         Check(
             !mismatch.IsValid &&
+            mismatch.ContentBoundariesVerified &&
             mismatch.Failures == ManifestVerificationFailure.Content,
             "VerifyAsync did not report changed content as a Content mismatch");
+
+        manifest.Position = 0;
+        ManifestVerificationResult integrityMismatch =
+            await ChunkManifest.VerifyContentIntegrityAsync(
+                new MemoryStream(tampered, writable: false),
+                manifest);
+
+        Check(
+            !integrityMismatch.IsValid &&
+            !integrityMismatch.ContentBoundariesVerified &&
+            integrityMismatch.Failures == ManifestVerificationFailure.Content,
+            "VerifyContentIntegrityAsync did not report changed content as a Content mismatch");
 
         evidence.Add(Invariant(
             $"manifest suite={suite} bidx={includeBlockIndex} manifest-id={created.ManifestId} file-digest={created.FileDigest.ToHexLower()} physical-bytes={created.PhysicalLength} cblk={created.ChunkBlockCount}"));
@@ -190,12 +219,32 @@ foreach (HashSuiteId suite in new[] { HashSuiteIds.Blake3256V1, HashSuiteIds.Sha
         allocated = GC.GetTotalAllocatedBytes(precise: true) - before;
 
         Check(
-            verified.IsValid && verified.Manifest.ManifestId == created.ManifestId,
+            verified.IsValid &&
+            verified.ContentBoundariesVerified &&
+            verified.Manifest.ManifestId == created.ManifestId,
             "VerifyAsync rejected the generated content");
     }
 
     CheckBudget("generated verify", allocated);
     Console.WriteLine(Invariant($"generated-verify allocated={allocated}"));
+
+    using (var generated = new GeneratedStream(GeneratedLength, GeneratedSeed))
+    {
+        manifest.Position = 0;
+        long before = GC.GetTotalAllocatedBytes(precise: true);
+        ManifestVerificationResult verifiedIntegrity =
+            await ChunkManifest.VerifyContentIntegrityAsync(generated, manifest);
+        allocated = GC.GetTotalAllocatedBytes(precise: true) - before;
+
+        Check(
+            verifiedIntegrity.IsValid &&
+            !verifiedIntegrity.ContentBoundariesVerified &&
+            verifiedIntegrity.Manifest.ManifestId == created.ManifestId,
+            "VerifyContentIntegrityAsync rejected the generated content");
+    }
+
+    CheckBudget("generated verify-integrity", allocated);
+    Console.WriteLine(Invariant($"generated-verify-integrity allocated={allocated}"));
 
     evidence.Add(Invariant(
         $"generated-manifest suite={created.HashSuite} manifest-id={created.ManifestId} file-digest={created.FileDigest.ToHexLower()} chunks={created.ChunkCount} physical-bytes={created.PhysicalLength}"));
